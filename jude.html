@@ -1,0 +1,812 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Jude">
+<title>Jude's Tears</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0d001a;--tear:#4cc9f0;--tear2:#0096c7;--gold:#ffd60a;--purple:#7b2fff;
+  --card:rgba(255,255,255,0.06);--cb:rgba(255,255,255,0.12);
+  --text:#f0e6ff;--muted:#8060aa;
+  --ci:#00e676;--ca:#ff7043;--cw:#ef5350;--cn:#ab47bc;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+body{background:var(--bg);font-family:'Nunito',sans-serif;color:var(--text);
+  height:100dvh;overflow:hidden;display:flex;flex-direction:column;position:relative;}
+.bb{position:fixed;border-radius:50%;filter:blur(90px);opacity:0.13;pointer-events:none;animation:bf 9s ease-in-out infinite alternate;}
+.bb:nth-child(1){width:340px;height:340px;background:#3a0ca3;top:-100px;left:-100px;}
+.bb:nth-child(2){width:260px;height:260px;background:#023e8a;bottom:80px;right:-80px;animation-delay:3s;}
+.bb:nth-child(3){width:200px;height:200px;background:#4cc9f0;top:35%;left:25%;animation-delay:1.5s;}
+@keyframes bf{from{transform:translate(0,0)scale(1)}to{transform:translate(25px,35px)scale(1.12)}}
+
+/* TOP */
+#topbar{display:flex;align-items:center;justify-content:space-between;
+  padding:12px 18px 8px;padding-top:max(12px,env(safe-area-inset-top,12px));
+  z-index:10;position:relative;flex-shrink:0;}
+#title{font-family:'Fredoka One',cursive;font-size:24px;
+  background:linear-gradient(90deg,#4cc9f0,#0096c7);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+#tear-counter{display:flex;align-items:center;gap:6px;
+  background:var(--card);border:1.5px solid var(--cb);
+  border-radius:20px;padding:6px 14px;backdrop-filter:blur(8px);}
+#tear-count{font-family:'Fredoka One',cursive;font-size:21px;color:var(--tear);min-width:55px;text-align:right;}
+#tps-bar{font-size:11px;color:var(--muted);text-align:center;padding-bottom:4px;flex-shrink:0;z-index:10;position:relative;}
+#tps-bar span{color:var(--tear);font-weight:900;}
+
+/* STAGE */
+#stage{flex:1;display:flex;align-items:center;justify-content:center;
+  position:relative;overflow:hidden;min-height:0;}
+#pcanvas{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:5;}
+#clayer{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:4;overflow:hidden;}
+#hit-layer{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:6;}
+
+#jude-wrap{position:relative;display:flex;flex-direction:column;align-items:center;
+  cursor:pointer;user-select:none;-webkit-user-select:none;z-index:3;}
+#jude-container{position:relative;width:240px;height:310px;touch-action:manipulation;}
+#jude-svg{width:240px;height:310px;pointer-events:none;overflow:visible;display:block;}
+
+/* Jude hit flash overlay */
+#jude-hit-flash{position:absolute;top:0;left:0;width:100%;height:100%;
+  border-radius:50%;pointer-events:none;opacity:0;
+  background:radial-gradient(circle,rgba(255,100,100,0.6) 0%,transparent 70%);}
+
+#jude-name{font-family:'Fredoka One',cursive;font-size:16px;color:var(--tear);
+  margin-top:5px;text-shadow:0 2px 10px rgba(76,201,240,0.5);}
+#tap-hint{font-size:11px;color:var(--muted);margin-top:2px;animation:pulse 2s ease-in-out infinite;}
+@keyframes pulse{0%,100%{opacity:0.45}50%{opacity:1}}
+
+/* POPUPS */
+.tap-popup{position:fixed;font-family:'Fredoka One',cursive;font-size:20px;
+  color:var(--tear);pointer-events:none;z-index:20;
+  animation:floatUp 0.9s ease-out forwards;
+  text-shadow:0 2px 10px rgba(76,201,240,0.7);}
+@keyframes floatUp{
+  0%{opacity:1;transform:translateY(0)scale(1)}
+  60%{opacity:1;transform:translateY(-55px)scale(1.18)}
+  100%{opacity:0;transform:translateY(-95px)scale(0.8)}}
+.word-hit{position:fixed;font-family:'Fredoka One',cursive;
+  pointer-events:none;z-index:20;animation:wordPop 1.1s ease-out forwards;text-align:center;}
+@keyframes wordPop{
+  0%{opacity:1;transform:translateY(0)scale(1)rotate(var(--rot))}
+  50%{opacity:1;transform:translateY(-50px)scale(1.35)rotate(calc(var(--rot)*-0.5))}
+  100%{opacity:0;transform:translateY(-100px)scale(0.7)rotate(0deg)}}
+.impact-star{position:fixed;pointer-events:none;z-index:7;animation:impactPop 0.4s ease-out forwards;}
+@keyframes impactPop{0%{opacity:1;transform:scale(0.2)}50%{opacity:1;transform:scale(1.4)}100%{opacity:0;transform:scale(1.8)}}
+
+@keyframes judeBounce{
+  0%{transform:scale(1)rotate(0deg)}
+  15%{transform:scale(0.84,1.15)rotate(-6deg)}
+  40%{transform:scale(1.16,0.87)rotate(5deg)}
+  70%{transform:scale(0.97,1.05)rotate(-1.5deg)}
+  100%{transform:scale(1)rotate(0deg)}}
+.jude-bounce{animation:judeBounce 0.45s ease-out;}
+@keyframes hitFlash{0%{opacity:0.8}100%{opacity:0}}
+.jude-flash{animation:hitFlash 0.25s ease-out forwards;}
+
+/* SHOP BUTTON */
+#shop-trigger{flex-shrink:0;margin:0 16px 16px;
+  padding-bottom:max(0px,env(safe-area-inset-bottom,0px));z-index:10;position:relative;}
+#shop-btn{width:100%;padding:14px;border:none;border-radius:18px;cursor:pointer;
+  background:linear-gradient(135deg,#7b2fff,#4cc9f0);
+  font-family:'Fredoka One',cursive;font-size:18px;color:white;
+  letter-spacing:0.5px;box-shadow:0 4px 24px rgba(76,201,240,0.35);
+  transition:transform 0.12s,box-shadow 0.12s;}
+#shop-btn:active{transform:scale(0.97);}
+
+/* ═══ SHOP MODAL ═══ */
+#shop-overlay{
+  position:fixed;inset:0;z-index:100;
+  background:rgba(8,0,18,0.92);backdrop-filter:blur(14px);
+  display:flex;flex-direction:column;
+  transform:translateY(100%);transition:transform 0.38s cubic-bezier(0.22,1,0.36,1);
+}
+#shop-overlay.open{transform:translateY(0);}
+#shop-header{display:flex;align-items:center;justify-content:space-between;
+  padding:16px 20px 12px;padding-top:max(16px,env(safe-area-inset-top,16px));
+  flex-shrink:0;border-bottom:1px solid var(--cb);}
+#shop-title-text{font-family:'Fredoka One',cursive;font-size:22px;
+  background:linear-gradient(90deg,#4cc9f0,#f72585);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+#shop-tears{font-family:'Fredoka One',cursive;font-size:18px;color:var(--tear);}
+#close-shop{background:rgba(255,255,255,0.1);border:none;color:var(--text);
+  font-size:22px;width:38px;height:38px;border-radius:50%;cursor:pointer;display:flex;align-items:center;justify-content:center;}
+#tree-tabs{display:flex;gap:6px;padding:10px 16px 6px;flex-shrink:0;overflow-x:auto;}
+.ttab{flex:1;padding:8px 4px;border:none;border-radius:12px;
+  font-family:'Fredoka One',cursive;font-size:11px;cursor:pointer;
+  background:var(--card);color:var(--muted);border:1.5px solid var(--cb);
+  transition:all 0.18s;white-space:nowrap;min-width:0;}
+.ttab.active{color:#000;border-color:transparent;}
+.ttab[data-tree="insect"].active{background:var(--ci);}
+.ttab[data-tree="animal"].active{background:var(--ca);}
+.ttab[data-tree="weapon"].active{background:var(--cw);}
+.ttab[data-tree="nuisance"].active{background:var(--cn);}
+#tree-content{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:10px 16px;
+  padding-bottom:max(24px,env(safe-area-inset-bottom,24px));}
+.tree-panel{display:none;flex-direction:column;gap:9px;}
+.tree-panel.active{display:flex;}
+.tree-hdr{display:flex;align-items:center;gap:10px;padding:11px 14px;border-radius:16px;margin-bottom:4px;}
+.tree-hdr-icon{font-size:26px;}.tree-hdr-name{font-family:'Fredoka One',cursive;font-size:16px;}
+.tree-hdr-desc{font-size:11px;color:var(--muted);margin-top:2px;}
+.ucard{display:flex;align-items:center;gap:11px;background:var(--card);border:1.5px solid var(--cb);
+  border-radius:15px;padding:11px 13px;cursor:pointer;transition:all 0.15s;
+  position:relative;overflow:hidden;flex-shrink:0;}
+.ucard::before{content:'';position:absolute;inset:0;
+  background:linear-gradient(135deg,rgba(255,255,255,0.03)0%,transparent 55%);pointer-events:none;}
+.ucard:active{transform:scale(0.97);}
+.ucard.can{box-shadow:0 0 18px rgba(76,201,240,0.1);}
+.ucard.locked{opacity:0.38;}
+.ucard-emoji{font-size:28px;width:38px;text-align:center;flex-shrink:0;}
+.ucard-info{flex:1;min-width:0;}
+.ucard-name{font-family:'Fredoka One',cursive;font-size:14px;color:var(--text);}
+.ucard-desc{font-size:10px;color:var(--muted);margin-top:2px;line-height:1.35;}
+.ucard-lock{font-size:10px;color:#ff9500;margin-top:3px;}
+.ucard-stat{font-size:10px;color:#ff9500;margin-top:2px;}
+.ucard-right{text-align:right;flex-shrink:0;}
+.ucard-cost{font-family:'Fredoka One',cursive;font-size:13px;color:var(--tear);
+  display:flex;align-items:center;gap:3px;justify-content:flex-end;}
+.ucard-owned{font-size:10px;color:var(--muted);margin-top:2px;}
+.ucard-owned strong{color:#ff9500;}
+@keyframes pfx{0%{background:rgba(76,201,240,0.18)}100%{background:var(--card)}}
+.bought-fx{animation:pfx 0.5s ease-out;}
+</style>
+</head>
+<body>
+<div class="bb"></div><div class="bb"></div><div class="bb"></div>
+
+<div id="topbar">
+  <div id="title">Jude's Tears</div>
+  <div id="tear-counter"><span>😭</span><div id="tear-count">0</div></div>
+</div>
+<div id="tps-bar"><span id="tps-val">0</span> tears/sec</div>
+
+<div id="stage">
+  <canvas id="pcanvas"></canvas>
+  <div id="clayer"></div>
+  <div id="hit-layer"></div>
+  <div id="jude-wrap">
+    <div id="jude-container" ontouchstart="tapJude(event)" onclick="tapJude(event)">
+      <div id="jude-hit-flash"></div>
+      <svg id="jude-svg" viewBox="0 0 240 310" xmlns="http://www.w3.org/2000/svg">
+        <!-- LEGS -->
+        <rect x="78" y="252" width="38" height="52" rx="16" fill="#3a86ff"/>
+        <rect x="124" y="252" width="38" height="52" rx="16" fill="#3a86ff"/>
+        <ellipse cx="90" cy="305" rx="27" ry="11" fill="#1a1a2e"/>
+        <ellipse cx="83" cy="301" rx="16" ry="8" fill="#2a2a4e"/>
+        <ellipse cx="150" cy="305" rx="27" ry="11" fill="#1a1a2e"/>
+        <ellipse cx="157" cy="301" rx="16" ry="8" fill="#2a2a4e"/>
+        <!-- MASSIVE BODY -->
+        <ellipse cx="120" cy="185" rx="94" ry="82" fill="#3a86ff"/>
+        <ellipse cx="120" cy="220" rx="82" ry="48" fill="#3a86ff"/>
+        <ellipse cx="120" cy="232" rx="55" ry="22" fill="#f4a261"/>
+        <ellipse cx="120" cy="235" rx="7" ry="6" fill="#e07a50"/>
+        <ellipse cx="142" cy="196" rx="68" ry="60" fill="#2060cc" opacity="0.26"/>
+        <rect x="34" y="242" width="172" height="16" rx="7" fill="#2060cc"/>
+        <path d="M100 136 Q120 155 140 136 L133 123 Q120 138 107 123Z" fill="#2060cc"/>
+        <!-- BELT -->
+        <rect x="50" y="242" width="140" height="14" rx="6" fill="#5c3d11"/>
+        <rect x="107" y="243" width="26" height="12" rx="3" fill="#ffd60a"/>
+        <rect x="113" y="246" width="14" height="6" rx="1.5" fill="#b8860b"/>
+        <!-- LEFT ARM -->
+        <ellipse cx="34" cy="186" rx="25" ry="46" fill="#3a86ff" transform="rotate(14 34 186)"/>
+        <ellipse cx="21" cy="222" rx="20" ry="25" fill="#f4a261" transform="rotate(10 21 222)"/>
+        <ellipse cx="14" cy="242" rx="17" ry="16" fill="#f4a261"/>
+        <ellipse cx="3" cy="235" rx="8" ry="7" fill="#f4a261"/>
+        <ellipse cx="2" cy="246" rx="7" ry="7" fill="#f4a261"/>
+        <!-- RIGHT ARM raised -->
+        <ellipse cx="206" cy="168" rx="25" ry="46" fill="#3a86ff" transform="rotate(-20 206 168)"/>
+        <ellipse cx="219" cy="135" rx="20" ry="25" fill="#f4a261" transform="rotate(-17 219 135)"/>
+        <ellipse cx="225" cy="116" rx="17" ry="16" fill="#f4a261"/>
+        <ellipse cx="236" cy="109" rx="8" ry="7" fill="#f4a261"/>
+        <ellipse cx="238" cy="120" rx="7" ry="7" fill="#f4a261"/>
+        <!-- NECK -->
+        <rect x="100" y="115" width="40" height="30" rx="14" fill="#f4a261"/>
+        <!-- HEAD -->
+        <circle cx="120" cy="90" r="76" fill="#f4a261"/>
+        <circle cx="140" cy="72" r="46" fill="#e8955a" opacity="0.15"/>
+        <ellipse cx="53" cy="106" rx="24" ry="26" fill="#f4a261"/>
+        <ellipse cx="187" cy="106" rx="24" ry="26" fill="#f4a261"/>
+        <!-- HAIR -->
+        <ellipse cx="72" cy="30" rx="21" ry="16" fill="#3d1a00" transform="rotate(-28 72 30)"/>
+        <ellipse cx="96" cy="19" rx="19" ry="15" fill="#3d1a00" transform="rotate(-10 96 19)"/>
+        <ellipse cx="120" cy="16" rx="21" ry="15" fill="#3d1a00"/>
+        <ellipse cx="144" cy="20" rx="19" ry="15" fill="#3d1a00" transform="rotate(12 144 20)"/>
+        <ellipse cx="166" cy="32" rx="18" ry="14" fill="#3d1a00" transform="rotate(26 166 32)"/>
+        <ellipse cx="120" cy="13" rx="9" ry="11" fill="#5c2a00" transform="rotate(4 120 13)"/>
+        <!-- EARS -->
+        <ellipse cx="44" cy="90" rx="16" ry="20" fill="#f4a261"/>
+        <ellipse cx="44" cy="90" rx="10" ry="13" fill="#e07a50"/>
+        <ellipse cx="196" cy="90" rx="16" ry="20" fill="#f4a261"/>
+        <ellipse cx="196" cy="90" rx="10" ry="13" fill="#e07a50"/>
+        <!-- EYES -->
+        <circle cx="96" cy="84" r="20" fill="white"/>
+        <circle cx="144" cy="84" r="20" fill="white"/>
+        <circle id="pupil-l" cx="101" cy="88" r="13" fill="#3d1a00"/>
+        <circle id="pupil-r" cx="149" cy="88" r="13" fill="#3d1a00"/>
+        <circle cx="106" cy="83" r="5" fill="white"/>
+        <circle cx="154" cy="83" r="5" fill="white"/>
+        <path d="M80 64 Q96 55 112 63" stroke="#3d1a00" stroke-width="5" fill="none" stroke-linecap="round"/>
+        <path d="M128 62 Q144 53 160 61" stroke="#3d1a00" stroke-width="5" fill="none" stroke-linecap="round"/>
+        <!-- NOSE -->
+        <ellipse cx="120" cy="103" rx="17" ry="13" fill="#e07a50"/>
+        <circle cx="112" cy="105" r="5.5" fill="#c85a30" opacity="0.38"/>
+        <circle cx="128" cy="105" r="5.5" fill="#c85a30" opacity="0.38"/>
+        <!-- MOUTH (closed grin by default) -->
+        <g id="mouth-closed">
+          <path d="M86 120 Q120 147 154 120" stroke="#3d1a00" stroke-width="4" fill="none" stroke-linecap="round"/>
+          <path d="M86 120 Q120 147 154 120 L154 130 Q120 158 86 130Z" fill="#c0392b"/>
+          <clipPath id="mc"><path d="M86 120 Q120 147 154 120 L154 130 Q120 158 86 130Z"/></clipPath>
+          <g clip-path="url(#mc)">
+            <rect x="86" y="120" width="17" height="16" fill="white"/>
+            <rect x="104" y="124" width="15" height="16" fill="white"/>
+            <rect x="120" y="125" width="15" height="16" fill="white"/>
+            <rect x="136" y="124" width="15" height="16" fill="white"/>
+          </g>
+          <ellipse cx="120" cy="142" rx="17" ry="10" fill="#e74c3c"/>
+        </g>
+        <!-- MOUTH open crying -->
+        <g id="mouth-cry" opacity="0">
+          <ellipse cx="120" cy="138" rx="26" ry="20" fill="#c0392b"/>
+          <ellipse cx="120" cy="143" rx="20" ry="14" fill="#7b0000"/>
+          <clipPath id="mc2"><ellipse cx="120" cy="132" rx="26" ry="16"/></clipPath>
+          <g clip-path="url(#mc2)">
+            <rect x="93" y="120" width="13" height="14" fill="white"/>
+            <rect x="107" y="118" width="13" height="14" fill="white"/>
+            <rect x="121" y="118" width="13" height="14" fill="white"/>
+            <rect x="135" y="120" width="13" height="14" fill="white"/>
+          </g>
+          <ellipse cx="120" cy="150" rx="13" ry="8" fill="#e74c3c"/>
+        </g>
+        <!-- TEARS streaming from eyes -->
+        <g id="tear-streams" opacity="0">
+          <ellipse cx="88" cy="108" rx="4" ry="8" fill="#4cc9f0" opacity="0.9"/>
+          <ellipse cx="86" cy="120" rx="3" ry="6" fill="#4cc9f0" opacity="0.7"/>
+          <ellipse cx="152" cy="108" rx="4" ry="8" fill="#4cc9f0" opacity="0.9"/>
+          <ellipse cx="154" cy="120" rx="3" ry="6" fill="#4cc9f0" opacity="0.7"/>
+        </g>
+        <!-- BLUSH -->
+        <ellipse cx="68" cy="109" rx="16" ry="11" fill="#ff6b6b" opacity="0.26"/>
+        <ellipse cx="172" cy="109" rx="16" ry="11" fill="#ff6b6b" opacity="0.26"/>
+        <!-- sweat -->
+        <ellipse cx="50" cy="62" rx="5" ry="7" fill="#4cc9f0" opacity="0.5"/>
+        <ellipse cx="192" cy="58" rx="4" ry="6" fill="#4cc9f0" opacity="0.44"/>
+        <!-- shadow -->
+        <ellipse cx="120" cy="308" rx="80" ry="9" fill="rgba(0,0,0,0.3)"/>
+      </svg>
+    </div>
+    <div id="jude-name">😭 JUDE 😭</div>
+    <div id="tap-hint">punch him for tears!</div>
+  </div>
+</div>
+
+<div id="shop-trigger">
+  <button id="shop-btn" onclick="openShop()">🛒 Upgrades</button>
+</div>
+
+<!-- SHOP -->
+<div id="shop-overlay">
+  <div id="shop-header">
+    <div id="shop-title-text">🛒 Upgrades</div>
+    <div id="shop-tears">😭 <span id="shop-tear-val">0</span></div>
+    <button id="close-shop" onclick="closeShop()">✕</button>
+  </div>
+  <div id="tree-tabs">
+    <button class="ttab active" data-tree="insect" onclick="switchTree('insect')">🐜 Insects</button>
+    <button class="ttab" data-tree="animal" onclick="switchTree('animal')">🦍 Animals</button>
+    <button class="ttab" data-tree="weapon" onclick="switchTree('weapon')">⚔️ Arsenal</button>
+    <button class="ttab" data-tree="nuisance" onclick="switchTree('nuisance')">💬 Nuisance</button>
+  </div>
+  <div id="tree-content">
+    <div class="tree-panel active" id="tree-insect">
+      <div class="tree-hdr" style="background:rgba(0,230,118,0.08);border:1px solid rgba(0,230,118,0.2)">
+        <div class="tree-hdr-icon">🐜</div>
+        <div><div class="tree-hdr-name" style="color:var(--ci)">Insect Army</div>
+        <div class="tree-hdr-desc">Creepy crawlies that swarm Jude non-stop</div></div>
+      </div>
+    </div>
+    <div class="tree-panel" id="tree-animal">
+      <div class="tree-hdr" style="background:rgba(255,112,67,0.08);border:1px solid rgba(255,112,67,0.2)">
+        <div class="tree-hdr-icon">🦍</div>
+        <div><div class="tree-hdr-name" style="color:var(--ca)">Animal Kingdom</div>
+        <div class="tree-hdr-desc">Beasts big and small taking shots at Jude</div></div>
+      </div>
+    </div>
+    <div class="tree-panel" id="tree-weapon">
+      <div class="tree-hdr" style="background:rgba(239,83,80,0.08);border:1px solid rgba(239,83,80,0.2)">
+        <div class="tree-hdr-icon">⚔️</div>
+        <div><div class="tree-hdr-name" style="color:var(--cw)">Arsenal</div>
+        <div class="tree-hdr-desc">Mechanical & physical punishment devices</div></div>
+      </div>
+    </div>
+    <div class="tree-panel" id="tree-nuisance">
+      <div class="tree-hdr" style="background:rgba(171,71,188,0.08);border:1px solid rgba(171,71,188,0.2)">
+        <div class="tree-hdr-icon">💬</div>
+        <div><div class="tree-hdr-name" style="color:var(--cn)">Verbal Assault</div>
+        <div class="tree-hdr-desc">Words that hit different. Jude hates all of them.</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════
+// UPGRADE TREES
+// ═══════════════════════════════════════
+const TREES = {
+  insect:[
+    {id:'i0',name:'Fire Ant',    emoji:'🐜',desc:'Tiny biter, massive dedication.',         cost:10,   tps:0.1, critter:'ant',       max:50},
+    {id:'i1',name:'Hornet',      emoji:'🐝',desc:'Dive-bombs his face at high speed.',      cost:60,   tps:0.4, critter:'bee',       max:30},
+    {id:'i2',name:'Cockroach',   emoji:'🪳',desc:'Appears from nowhere, disturbs deeply.', cost:180,  tps:1.0, critter:'roach',     max:25},
+    {id:'i3',name:'Mosquito',    emoji:'🦟',desc:'High-pitched whining. Relentless.',       cost:500,  tps:2.5, critter:'mosquito',  max:20},
+    {id:'i4',name:'Dung Beetle', emoji:'🪲',desc:"Rolls things at him. Don't ask.",         cost:1500, tps:6.0, critter:'beetle',    max:15},
+    {id:'i5',name:'Centipede',   emoji:'🐛',desc:'A hundred legs of pure trauma.',          cost:5000, tps:15,  critter:'centipede', max:10},
+    {id:'i6',name:'Locust Swarm',emoji:'🦗',desc:'Biblical. Absolutely biblical.',          cost:18000,tps:40,  critter:'locust',    max:8},
+  ],
+  animal:[
+    {id:'a0',name:'Angry Crab',       emoji:'🦀',desc:'Pinches and scuttles at his feet.',      cost:25,   tps:0.2, critter:'crab',       max:40},
+    {id:'a1',name:'Attack Lizard',    emoji:'🦎',desc:'Gnaws on shins. Very committed.',         cost:120,  tps:0.8, critter:'lizard',     max:25},
+    {id:'a2',name:'Angry Goose',      emoji:'🦆',desc:'Honks and bites. Pure menace.',           cost:400,  tps:2.0, critter:'goose',      max:20},
+    {id:'a3',name:'Dive-bomb Seagull',emoji:'🐦',desc:'Swoops in, poops, steals, leaves.',       cost:900,  tps:4.0, critter:'seagull',    max:18},
+    {id:'a4',name:'Woodpecker',       emoji:'🦅',desc:'Tap tap tap taps his big head.',          cost:2200, tps:8.0, critter:'woodpecker', max:15},
+    {id:'a5',name:'Charging Ram',     emoji:'🐏',desc:'Full speed. Right at Jude.',              cost:1200, tps:5.0, critter:'ram',        max:15},
+    {id:'a6',name:'Scorpion',         emoji:'🦂',desc:'Stings from every angle at once.',        cost:4000, tps:12,  critter:'scorpion',   max:12},
+    {id:'a7',name:'Angry Gorilla',    emoji:'🦍',desc:'Full primate beatdown. Personal.',        cost:14000,tps:32,  critter:'gorilla',    max:8},
+    {id:'a8',name:'Dragon',           emoji:'🐲',desc:'Ancient. Powerful. Hates Jude.',          cost:55000,tps:90,  critter:'dragon',     max:5},
+  ],
+  weapon:[
+    {id:'w0',name:'Tiny Hammer',  emoji:'🔨',desc:'Small. Surprisingly annoying.',           cost:15,   tps:0.15,critter:'hammer',   max:40},
+    {id:'w1',name:'Slingshot',    emoji:'🪃',desc:'Pelts with accurate stones.',             cost:80,   tps:0.6, critter:'fist',     max:30},
+    {id:'w2',name:'Pitchfork',    emoji:'🍴',desc:'Classic torment. Medieval vibes.',        cost:280,  tps:1.8, critter:'pitchfork',max:20},
+    {id:'w3',name:'Punch Machine',emoji:'🤖',desc:'Hydraulic auto-puncher 3000.',            cost:900,  tps:4.5, critter:'robot',    max:15},
+    {id:'w4',name:'Bowling Ball', emoji:'🎳',desc:'Rolls straight for his kneecaps.',        cost:3000, tps:11,  critter:'bowling',  max:12},
+    {id:'w5',name:'Catapult',     emoji:'⚔️',desc:'Launches heavy things at range.',        cost:10000,tps:28,  critter:'catapult', max:8},
+    {id:'w6',name:'Rocket',       emoji:'🚀',desc:'Space-grade Jude-seeking missile.',       cost:40000,tps:75,  critter:'rocket',   max:5},
+  ],
+  nuisance:[
+    {id:'n0',name:'Look at Liam', emoji:'👀',desc:"Everyone's looking at Liam instead.",    cost:20,   tps:0.12,critter:'word',word:'LOOK AT LIAM 👀',max:30},
+    {id:'n1',name:'Loser',        emoji:'🫵',desc:'Just the word. Over and over. Loser.',   cost:75,   tps:0.5, critter:'word',word:'LOSER 😂',       max:25},
+    {id:'n2',name:'Fatty',        emoji:'🍔',desc:'Body shaming served hot and fresh.',     cost:220,  tps:1.3, critter:'word',word:'FATTY 🍔',       max:20},
+    {id:'n3',name:'Get a Grip',   emoji:'🙄',desc:'Someone really needs him to get it.',   cost:700,  tps:3.2, critter:'word',word:'GET A GRIP 🙄', max:18},
+    {id:'n4',name:'Man Up',       emoji:'💪',desc:'Classic. Maximum conviction delivery.',  cost:2200, tps:8.0, critter:'word',word:'MAN UP 💪',     max:14},
+    {id:'n5',name:'Taxes',        emoji:'📋',desc:'The most dreaded word. Eternal dread.',  cost:7500, tps:20,  critter:'word',word:'DO YOUR TAXES 📋',max:10},
+    {id:'n6',name:'Monday',       emoji:'😩',desc:'Just Monday. Repeatedly. Forever.',      cost:25000,tps:55,  critter:'word',word:'MONDAY 😩',     max:8},
+  ],
+};
+
+const owned = {};
+Object.values(TREES).flat().forEach(u=>owned[u.id]=0);
+let tears=0, tapPower=1;
+
+function getCost(u){ return Math.floor(u.cost*Math.pow(1.16,owned[u.id])); }
+function getTPS(){ return Object.values(TREES).flat().reduce((s,u)=>s+u.tps*owned[u.id],0); }
+
+// ═══════════════════════════════════════
+// AUDIO
+// ═══════════════════════════════════════
+const AC=window.AudioContext||window.webkitAudioContext;
+let actx=null;
+function ensureAudio(){if(!actx)actx=new AC();if(actx.state==='suspended')actx.resume();}
+
+function playGroan(){
+  try{
+    ensureAudio();const t=actx.currentTime;
+    const osc=actx.createOscillator(),g=actx.createGain();
+    const lfo=actx.createOscillator(),lg=actx.createGain();
+    lfo.frequency.value=5+Math.random()*4;lg.gain.value=14;
+    lfo.connect(lg);lg.connect(osc.frequency);
+    osc.type='sawtooth';
+    osc.frequency.setValueAtTime(145,t);osc.frequency.linearRampToValueAtTime(80,t+0.55);
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(0.2,t+0.06);
+    g.gain.setValueAtTime(0.2,t+0.22);g.gain.exponentialRampToValueAtTime(0.001,t+0.7);
+    osc.connect(g);g.connect(actx.destination);
+    lfo.start(t);osc.start(t);lfo.stop(t+0.75);osc.stop(t+0.75);
+    const buf=actx.createBuffer(1,actx.sampleRate*0.28,actx.sampleRate);
+    const d=buf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1);
+    const ns=actx.createBufferSource(),nf=actx.createBiquadFilter(),ng=actx.createGain();
+    ns.buffer=buf;nf.type='bandpass';nf.frequency.value=300;nf.Q.value=1.4;
+    ng.gain.setValueAtTime(0.07,t);ng.gain.exponentialRampToValueAtTime(0.001,t+0.25);
+    ns.connect(nf);nf.connect(ng);ng.connect(actx.destination);ns.start(t);
+  }catch(e){}
+}
+function playTearSound(){
+  try{
+    ensureAudio();const t=actx.currentTime;
+    const osc=actx.createOscillator(),g=actx.createGain();
+    osc.type='sine';
+    osc.frequency.setValueAtTime(440+Math.random()*200,t);
+    osc.frequency.exponentialRampToValueAtTime(220,t+0.1);
+    g.gain.setValueAtTime(0.1,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.18);
+    osc.connect(g);g.connect(actx.destination);osc.start(t);osc.stop(t+0.2);
+  }catch(e){}
+}
+function playImpactSound(heavy=false){
+  try{
+    ensureAudio();const t=actx.currentTime;
+    const osc=actx.createOscillator(),g=actx.createGain();
+    osc.type='square';
+    const baseF=heavy?120:250;
+    osc.frequency.setValueAtTime(baseF+Math.random()*100,t);
+    osc.frequency.exponentialRampToValueAtTime(heavy?40:80,t+0.12);
+    g.gain.setValueAtTime(heavy?0.3:0.15,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.18);
+    osc.connect(g);g.connect(actx.destination);osc.start(t);osc.stop(t+0.2);
+  }catch(e){}
+}
+
+// ═══════════════════════════════════════
+// PARTICLE CANVAS — TEARS
+// ═══════════════════════════════════════
+const canvas=document.getElementById('pcanvas');
+const ctx=canvas.getContext('2d');
+let particles=[];
+function resize(){canvas.width=window.innerWidth;canvas.height=window.innerHeight;}
+resize();window.addEventListener('resize',resize);
+
+function spawnTears(x,y,count=6){
+  for(let i=0;i<count;i++){
+    const a=(Math.random()-0.5)*Math.PI*1.4-(Math.PI/2);
+    const sp=3+Math.random()*8;
+    particles.push({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,
+      life:1,r:5+Math.random()*8,gravity:0.32,_rot:Math.random()*Math.PI*2,_rs:(Math.random()-0.5)*0.2});
+  }
+}
+
+function drawTear(p){
+  ctx.save();
+  ctx.translate(p.x,p.y);
+  ctx.rotate(p._rot);
+  // teardrop shape
+  ctx.beginPath();
+  ctx.moveTo(0,-p.r);
+  ctx.bezierCurveTo(p.r*0.8,-p.r*0.5,p.r*0.8,p.r*0.5,0,p.r*1.4);
+  ctx.bezierCurveTo(-p.r*0.8,p.r*0.5,-p.r*0.8,-p.r*0.5,0,-p.r);
+  ctx.fillStyle=`rgba(76,201,240,${p.life*0.9})`;
+  ctx.fill();
+  // shine
+  ctx.beginPath();
+  ctx.ellipse(-p.r*0.2,-p.r*0.3,p.r*0.3,p.r*0.2,0,0,Math.PI*2);
+  ctx.fillStyle=`rgba(255,255,255,${p.life*0.5})`;
+  ctx.fill();
+  ctx.restore();
+}
+
+function animLoop(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  particles=particles.filter(p=>p.life>0.02);
+  for(const p of particles){
+    p.x+=p.vx;p.y+=p.vy;p.vy+=p.gravity;p._rot+=p._rs;p.life-=0.02;
+    drawTear(p);
+  }
+  requestAnimationFrame(animLoop);
+}
+animLoop();
+
+// ═══════════════════════════════════════
+// JUDE REACTIONS
+// ═══════════════════════════════════════
+const judeBtn=document.getElementById('jude-container');
+const mouthClosed=document.getElementById('mouth-closed');
+const mouthCry=document.getElementById('mouth-cry');
+const tearStreams=document.getElementById('tear-streams');
+const hitFlash=document.getElementById('jude-hit-flash');
+let mouthTimer=null, eyeTimer=null;
+
+function openCryMouth(){
+  mouthClosed.setAttribute('opacity','0');
+  mouthCry.setAttribute('opacity','1');
+  tearStreams.setAttribute('opacity','1');
+  clearTimeout(mouthTimer);
+  mouthTimer=setTimeout(()=>{
+    mouthClosed.setAttribute('opacity','1');
+    mouthCry.setAttribute('opacity','0');
+    tearStreams.setAttribute('opacity','0');
+  },500);
+}
+
+function flashJude(){
+  hitFlash.classList.remove('jude-flash');
+  void hitFlash.offsetWidth;
+  hitFlash.classList.add('jude-flash');
+}
+
+function bounceJude(){
+  judeBtn.classList.remove('jude-bounce');
+  void judeBtn.offsetWidth;
+  judeBtn.classList.add('jude-bounce');
+}
+
+// ═══════════════════════════════════════
+// CRITTER SYSTEM
+// ═══════════════════════════════════════
+const clayer=document.getElementById('clayer');
+const hitLayer=document.getElementById('hit-layer');
+let critters=[];
+
+// Impact visuals per critter type
+const IMPACT_EMOJI={
+  ant:'💢',bee:'💥',roach:'😱',mosquito:'🩸',beetle:'💩',centipede:'☠️',locust:'😤',
+  crab:'🦀',lizard:'👊',goose:'💢',seagull:'💩',woodpecker:'⭐',ram:'💥',scorpion:'🩸',gorilla:'💥',dragon:'🔥',
+  hammer:'💢',fist:'👊',pitchfork:'💢',robot:'⚡',bowling:'💥',catapult:'💣',rocket:'🔥',
+  word:'💔',
+};
+
+const CRITTER_CFG={
+  ant:{spd:2.1,size:22,floaty:false,heavy:false},
+  bee:{spd:2.4,size:26,floaty:true,heavy:false},
+  roach:{spd:1.8,size:24,floaty:false,heavy:false},
+  mosquito:{spd:2.7,size:22,floaty:true,heavy:false},
+  beetle:{spd:1.5,size:28,floaty:false,heavy:false},
+  centipede:{spd:1.4,size:44,floaty:false,heavy:false},
+  locust:{spd:2.2,size:32,floaty:true,heavy:false},
+  crab:{spd:1.4,size:34,floaty:false,heavy:false},
+  lizard:{spd:1.8,size:38,floaty:false,heavy:false},
+  goose:{spd:1.6,size:38,floaty:true,heavy:true},
+  seagull:{spd:2.5,size:42,floaty:true,heavy:false},
+  woodpecker:{spd:2.0,size:30,floaty:true,heavy:false},
+  ram:{spd:2.2,size:44,floaty:false,heavy:true},
+  scorpion:{spd:1.5,size:44,floaty:false,heavy:true},
+  gorilla:{spd:1.0,size:54,floaty:false,heavy:true},
+  dragon:{spd:0.8,size:60,floaty:true,heavy:true},
+  hammer:{spd:2.6,size:28,floaty:false,heavy:false},
+  fist:{spd:2.9,size:30,floaty:false,heavy:false},
+  pitchfork:{spd:2.2,size:30,floaty:false,heavy:false},
+  robot:{spd:3.0,size:34,floaty:false,heavy:true},
+  bowling:{spd:2.4,size:32,floaty:false,heavy:true},
+  catapult:{spd:1.1,size:46,floaty:false,heavy:true},
+  rocket:{spd:3.4,size:28,floaty:true,heavy:true},
+  word:{spd:1.7,size:80,floaty:true,heavy:false},
+};
+
+// Map critter type to emoji
+const CRITTER_EMOJI={
+  ant:'🐜',bee:'🐝',roach:'🪳',mosquito:'🦟',beetle:'🪲',centipede:'🐛',locust:'🦗',
+  crab:'🦀',lizard:'🦎',goose:'🦆',seagull:'🐦',woodpecker:'🦅',ram:'🐏',
+  scorpion:'🦂',gorilla:'🦍',dragon:'🐲',
+  hammer:'🔨',fist:'👊',pitchfork:'🍴',robot:'🤖',bowling:'🎳',catapult:'⚔️',rocket:'🚀',
+};
+
+function spawnCritter(type,word){
+  const cfg=CRITTER_CFG[type];if(!cfg)return;
+  const sr=document.getElementById('stage').getBoundingClientRect();
+  const side=Math.floor(Math.random()*4);
+  let x,y;
+  const pad=cfg.size+10;
+  if(side===0){x=Math.random()*sr.width;y=-pad;}
+  else if(side===1){x=sr.width+pad;y=Math.random()*sr.height;}
+  else if(side===2){x=Math.random()*sr.width;y=sr.height+pad;}
+  else{x=-pad;y=Math.random()*sr.height;}
+
+  const el=document.createElement('div');
+  el.style.cssText=`position:absolute;pointer-events:none;z-index:4;will-change:transform;`;
+
+  if(word){
+    el.innerHTML=`<div style="white-space:nowrap;font-family:'Fredoka One',cursive;font-size:14px;
+      color:#fff;background:rgba(171,71,188,0.92);border-radius:12px;padding:5px 12px;
+      border:1.5px solid #ab47bc;box-shadow:0 2px 12px rgba(171,71,188,0.5)">${word}</div>`;
+  } else {
+    el.style.fontSize=cfg.size+'px';
+    el.style.lineHeight='1';
+    el.textContent=CRITTER_EMOJI[type]||'❓';
+  }
+
+  clayer.appendChild(el);
+  critters.push({el,x,y,type,word:word||null,cfg,hit:false,age:0,floatBase:y});
+}
+
+function spawnImpact(x,y,type){
+  // Emoji impact burst
+  const imp=document.createElement('div');
+  const emoji=IMPACT_EMOJI[type]||'💥';
+  imp.className='impact-star';
+  imp.style.cssText=`left:${x-20}px;top:${y-20}px;font-size:38px;line-height:1;`;
+  imp.textContent=emoji;
+  hitLayer.appendChild(imp);
+  setTimeout(()=>imp.remove(),450);
+
+  // Also spawn extra impact lines radiating out
+  for(let i=0;i<4;i++){
+    const line=document.createElement('div');
+    const ang=i*(Math.PI/2)+Math.random()*0.5;
+    const dx=Math.cos(ang)*30, dy=Math.sin(ang)*30;
+    line.style.cssText=`position:fixed;pointer-events:none;z-index:7;
+      left:${x}px;top:${y}px;font-size:18px;line-height:1;
+      animation:impactPop 0.35s ease-out forwards;
+      transform:translate(${dx}px,${dy}px);`;
+    line.textContent='✦';
+    hitLayer.appendChild(line);
+    setTimeout(()=>line.remove(),400);
+  }
+}
+
+function tickCritters(){
+  const sr=document.getElementById('stage').getBoundingClientRect();
+  const jr=document.getElementById('jude-container').getBoundingClientRect();
+  const jcx=jr.left-sr.left+jr.width/2;
+  const jcy=jr.top-sr.top+jr.height/2;
+  const jmx=jr.left-sr.left+jr.width*0.5;
+  const jmy=jr.top-sr.top+jr.height*0.42; // mouth
+
+  critters=critters.filter(c=>{
+    if(c.hit&&c.age>40){c.el.remove();return false;}
+    return true;
+  });
+
+  for(const c of critters){
+    c.age++;
+    const dx=jcx-c.x, dy=jcy-c.y;
+    const dist=Math.sqrt(dx*dx+dy*dy)||1;
+    const hitDist=c.word?75:c.cfg.size*0.5+20;
+    const spd=c.cfg.spd*(c.cfg.floaty?(0.8+Math.sin(c.age*0.12)*0.5):1);
+
+    if(!c.hit){
+      if(dist>hitDist){
+        c.x+=(dx/dist)*spd;
+        c.y+=(dy/dist)*spd;
+        if(!c.word){
+          const ang=Math.atan2(dy,dx)*180/Math.PI;
+          c.el.style.transform=`rotate(${c.cfg.floaty?0:ang}deg)`;
+        }
+      } else {
+        // ── HIT! ──
+        c.hit=true;
+        c.age=0;
+
+        // Visual impact at Jude
+        spawnImpact(jr.left+jr.width*0.5,jr.top+jr.height*0.4,c.type);
+        flashJude();
+        bounceJude();
+        openCryMouth();
+        spawnTears(jmx,jmy,5+Math.floor(Math.random()*5));
+        playGroan();
+        playImpactSound(c.cfg.heavy);
+
+        // Word popup for nuisance
+        if(c.word){
+          const pop=document.createElement('div');
+          pop.className='word-hit';
+          const rot=(Math.random()-0.5)*28;
+          pop.style.cssText=`left:${jr.left+jr.width*0.5-80}px;top:${jr.top+jr.height*0.22}px;
+            color:#fff;text-shadow:0 2px 16px rgba(171,71,188,1);
+            font-size:${20+Math.random()*10}px;width:160px;
+            --rot:${rot}deg;`;
+          pop.textContent=c.word;
+          document.body.appendChild(pop);
+          setTimeout(()=>pop.remove(),1200);
+        }
+
+        // Bounce critter away from Jude
+        c.x-=(dx/dist)*40;
+        c.y-=(dy/dist)*40;
+      }
+    }
+    if(c.cfg.floaty&&!c.hit) c.y+=Math.sin(c.age*0.14)*0.6;
+    c.el.style.left=c.x+'px';
+    c.el.style.top=c.y+'px';
+    if(c.hit) c.el.style.opacity=String(Math.max(0,1-(c.age/38)));
+  }
+}
+setInterval(tickCritters,50);
+
+// Auto-spawn critters
+setInterval(()=>{
+  Object.values(TREES).flat().forEach(u=>{
+    const cnt=owned[u.id];
+    if(cnt>0){
+      const chance=Math.min(0.85,0.18*cnt*(u.tps/5));
+      if(Math.random()<chance) spawnCritter(u.critter,u.word||null);
+    }
+  });
+},700);
+
+// ═══════════════════════════════════════
+// TAP JUDE
+// ═══════════════════════════════════════
+let lastTap=0;
+function tapJude(e){
+  e.preventDefault();
+  const now=Date.now();if(now-lastTap<75)return;lastTap=now;
+  const earned=Math.max(1,tapPower);
+  tears+=earned;
+  playGroan();openCryMouth();flashJude();bounceJude();
+  const rect=judeBtn.getBoundingClientRect();
+  const sr=document.getElementById('stage').getBoundingClientRect();
+  spawnTears(rect.left-sr.left+rect.width*0.5, rect.top-sr.top+rect.height*0.42,
+    7+Math.min(24,Math.floor(tapPower*1.4)));
+  const popup=document.createElement('div');
+  popup.className='tap-popup';
+  popup.textContent='+'+fmt(earned)+' 😭';
+  const cx=e.touches?e.touches[0].clientX:e.clientX;
+  const cy=e.touches?e.touches[0].clientY:e.clientY;
+  popup.style.left=(cx-30)+'px';popup.style.top=(cy-10)+'px';
+  document.body.appendChild(popup);
+  setTimeout(()=>popup.remove(),950);
+  updateUI();
+}
+
+// Auto income
+setInterval(()=>{
+  const tps=getTPS();if(tps>0){tears+=tps/20;updateUI();}
+},50);
+
+// ═══════════════════════════════════════
+// SHOP
+// ═══════════════════════════════════════
+let currentTree='insect';
+function openShop(){document.getElementById('shop-overlay').classList.add('open');renderTree(currentTree);}
+function closeShop(){document.getElementById('shop-overlay').classList.remove('open');}
+function switchTree(t){
+  currentTree=t;
+  document.querySelectorAll('.ttab').forEach(b=>b.classList.toggle('active',b.dataset.tree===t));
+  document.querySelectorAll('.tree-panel').forEach(p=>p.classList.toggle('active',p.id==='tree-'+t));
+  renderTree(t);
+}
+
+function renderTree(tree){
+  const container=document.getElementById('tree-'+tree);
+  Array.from(container.querySelectorAll('.ucard')).forEach(c=>c.remove());
+  const upgrades=TREES[tree];
+  upgrades.forEach((u,idx)=>{
+    const isLocked=idx>0&&owned[upgrades[idx-1].id]===0;
+    const isMaxed=owned[u.id]>=u.max;
+    const cost=getCost(u);
+    const can=!isLocked&&!isMaxed&&tears>=cost;
+    const card=document.createElement('div');
+    card.className='ucard'+(can?' can':'')+(isLocked?' locked':'')+(isMaxed?' maxed':'');
+    card.innerHTML=`
+      <div class="ucard-emoji">${u.emoji}</div>
+      <div class="ucard-info">
+        <div class="ucard-name">${u.name}</div>
+        <div class="ucard-desc">${u.desc}</div>
+        ${isLocked?`<div class="ucard-lock">🔒 Buy ${upgrades[idx-1].name} first</div>`:''}
+        <div class="ucard-stat">+${u.tps}/s each · max ${u.max}</div>
+      </div>
+      <div class="ucard-right">
+        ${isMaxed?`<div class="ucard-cost" style="color:#00e676">✓ MAX</div>`
+          :`<div class="ucard-cost">😭 ${fmt(cost)}</div>`}
+        <div class="ucard-owned">owned: <strong>${owned[u.id]}</strong></div>
+      </div>`;
+    if(!isLocked&&!isMaxed) card.onclick=()=>buyUpgrade(u,tree,card);
+    container.appendChild(card);
+  });
+}
+
+function buyUpgrade(u,tree,cardEl){
+  const cost=getCost(u);
+  if(tears<cost||owned[u.id]>=u.max)return;
+  tears-=cost;owned[u.id]++;
+  tapPower=1+Math.floor(getTPS()*0.1);
+  cardEl.classList.add('bought-fx');
+  setTimeout(()=>cardEl.classList.remove('bought-fx'),500);
+  const jr=judeBtn.getBoundingClientRect();
+  const sr=document.getElementById('stage').getBoundingClientRect();
+  spawnTears(jr.left-sr.left+jr.width/2,jr.top-sr.top+jr.height*0.42,16);
+  openCryMouth();flashJude();playTearSound();
+  renderTree(tree);updateUI();
+}
+
+// ═══════════════════════════════════════
+// UI
+// ═══════════════════════════════════════
+function fmt(n){
+  n=Math.floor(n);
+  if(n>=1e9)return(n/1e9).toFixed(1)+'B';
+  if(n>=1e6)return(n/1e6).toFixed(1)+'M';
+  if(n>=1e3)return(n/1e3).toFixed(1)+'K';
+  return n.toString();
+}
+let lastR=0;
+function updateUI(){
+  const now=Date.now();if(now-lastR<80)return;lastR=now;
+  document.getElementById('tear-count').textContent=fmt(tears);
+  document.getElementById('shop-tear-val').textContent=fmt(tears);
+  const tps=getTPS();
+  document.getElementById('tps-val').textContent=tps<10?tps.toFixed(1):fmt(tps);
+  renderTree(currentTree);
+}
+renderTree('insect');updateUI();
+</script>
+</body>
+</html>
